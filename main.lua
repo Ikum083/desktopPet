@@ -9,11 +9,29 @@ ffi.cdef[[
   int   SetWindowPos(void* hwnd, void* after, int x, int y, int w, int h, uint32_t flags);
 ]]
 
+ffi.cdef[[
+  typedef struct { long x; long y; } POINT;
+  int GetCursorPos(POINT* p);
+]]
+
+local function getCursor()   -- mouse position on the screen, not in the window
+  local p = ffi.new("POINT")
+  ffi.C.GetCursorPos(p)
+  return p.x, p.y
+end
+
+local isDragging = false
+local dragMouseX, dragMouseY, dragWinX, dragWinY
+
 local x, y, display
 local speedY = 0
 local speedX = 0
 local gravity = 1500
 local decisionTimer = 0
+
+local offSetX = 0
+local offSetY = 0
+local titleBarHeight = love.graphics.getHeight()
 
 function love.load()
   anim8 = require 'libraries/anim8'
@@ -53,13 +71,24 @@ hardEdges = love.graphics.newShader[[
   player.walk = anim8.newAnimation(player.walkGrid('1-4', 1), 0.2)
 
   player.anim = player.idle
+
 end
 
 function love.update(dt)
+  mx, my = love.mouse.getPosition()
   dt = math.min(dt, 0.05)
 
   if not x then
     x, y, display = love.window.getPosition()
+  end
+
+  if isDragging then
+    local cx, cy = getCursor()
+    x = dragWinX + (cx - dragMouseX)
+    y = dragWinY + (cy - dragMouseY)
+    love.window.setPosition(x, y, display)
+    player.anim:update(dt)
+    return   -- skip gravity, walking and decisions
   end
 
   local _, screenHeight = love.window.getDesktopDimensions (display)
@@ -109,6 +138,7 @@ function love.update(dt)
   love.window.setPosition(x, math.floor(y), display)
   ffi.C.SetWindowPos(hwnd, ffi.cast("void*", -1), 0, 0, 0, 0, 0x13)
   player.anim:update(dt)
+
 end
 
 function love.draw()
@@ -119,8 +149,22 @@ function love.draw()
   love.graphics.setShader()
 end
 
-function love.keypressed(key)
-  if key == "space" then 
-    speedY = -700
+function love.mousepressed(mouseX, mouseY, button)
+  if button == 1 and x then
+    isDragging = true
+    dragMouseX, dragMouseY = getCursor()
+    dragWinX, dragWinY = x, y
+
+    speedX, speedY = 0, 0
+    player.anim = player.idle
+    player.spriteSheet = player.idleSpriteSheet
+  end
+end
+
+function love.mousereleased(mouseX, mouseY, button)
+  if button == 1 and isDragging then
+    isDragging = false
+    speedY = 0          -- start falling from rest
+    decisionTimer = 1   -- wait a second before choosing what to do
   end
 end
