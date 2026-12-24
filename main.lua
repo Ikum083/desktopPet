@@ -1,3 +1,5 @@
+local hwnd
+
 local ffi = require("ffi")
 ffi.cdef[[
   void* FindWindowA(const char* cls, const char* title);
@@ -18,7 +20,7 @@ function love.load()
 
   love.window.setTitle("MyPet")
   love.window.setMode(200, 200, { borderless = true })
-  local hwnd = ffi.C.FindWindowA(nil, "MyPet")
+  hwnd = ffi.C.FindWindowA(nil, "MyPet")
 
   -- transparent: make the window layered, then hide pure magenta
   local style = ffi.C.GetWindowLongA(hwnd, -20)
@@ -105,6 +107,7 @@ function love.update(dt)
   x = math.max(0, math.min(x, screenWidth - love.graphics.getWidth()))
 
   love.window.setPosition(x, math.floor(y), display)
+  ffi.C.SetWindowPos(hwnd, ffi.cast("void*", -1), 0, 0, 0, 0, 0x13)
   player.anim:update(dt)
 end
 
